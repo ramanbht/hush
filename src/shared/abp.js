@@ -89,7 +89,23 @@
     'remove-attr': ['ra'],
     'trusted-replace-fetch-response': ['trusted-rpfr'],
     'trusted-replace-xhr-response': [],
+    // Ported from uBlock Origin for its current YouTube fixes; aliases are uBlock's own.
+    'edit-inbound-object': [],
+    'trusted-edit-inbound-object': [],
+    'json-edit-fetch-response': [],
+    'trusted-json-edit-fetch-response': [],
+    'trusted-prevent-dom-bypass': [],
+    'adjust-setTimeout': ['nano-setTimeout-booster', 'nano-stb'],
+    'remove-node-text': ['rmnt'],
+    'trusted-replace-node-text': ['trusted-rpnt', 'replace-node-text', 'rpnt'],
   };
+  // These edit the DOM rather than page JavaScript, so, as in uBlock, they run
+  // in the extension's isolated world. Everything else runs in the page's.
+  const ISOLATED_SCRIPTLETS = new Set(['remove-node-text', 'trusted-replace-node-text']);
+  function scriptletWorld(name) { return ISOLATED_SCRIPTLETS.has(name) ? 'ISOLATED' : 'MAIN'; }
+  // "trusted-" scriptlets can rewrite page code; uBlock only accepts them from
+  // its own lists, and so does Hush (see "trusted" in tools/lists.json).
+  function isTrustedScriptlet(name) { return /^trusted-/.test(name); }
   const SCRIPTLET_ALIASES = new Map();
   for (const [name, aliases] of Object.entries(SCRIPTLETS)) {
     SCRIPTLET_ALIASES.set(name, name);
@@ -887,7 +903,7 @@
     normalizeHost, isIPv4, hostToMatchPattern, hostSuffixes, parseDomainList,
     isEntity, entityKeys, lookupKeys, matchPatternsFor,
     evalCondition, preprocess, parseLine, parseNetwork, parseCosmetic, processSelector,
-    splitScriptletArgs, canonicalScriptlet, isSafeSelector, sanitizeStyle,
+    splitScriptletArgs, canonicalScriptlet, scriptletWorld, isTrustedScriptlet, isSafeSelector, sanitizeStyle,
     toDNR, assembleRules, adaptRuleForSafari, safariRuleCost, pruneSubdomains, regexCost,
     newCosmeticStore, addCosmetic, addNetworkFlags, finalizeCosmetic, cssRule,
     compileUserFilters,

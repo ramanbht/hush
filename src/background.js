@@ -17,7 +17,7 @@ if (typeof HushABP === 'undefined' && typeof importScripts === 'function') {
 const A = HushABP;
 const api = globalThis.browser || globalThis.chrome;
 
-const SCRIPT_IDS = { generic: 'hush-generic', cosmetic: 'hush-cosmetic', scriptlets: 'hush-scriptlets' };
+const SCRIPT_IDS = { generic: 'hush-generic', cosmetic: 'hush-cosmetic', scriptlets: 'hush-scriptlets', scriptletsIsolated: 'hush-scriptlets-isolated' };
 const PAUSE_RULE_ID = A.ALLOW_ID_BASE;
 const USER_ID_START = 1000;
 const WEB_MATCHES = ['http://*/*', 'https://*/*'];
@@ -209,6 +209,16 @@ async function syncContentScripts() {
       matches: M.scriptletHosts.map(A.hostToMatchPattern),
       excludeMatches: excludeFor(paused),
       world: 'MAIN',
+    }), S);
+  }
+  // DOM-editing scriptlets run in the isolated world (no "world" key: that is the default).
+  const isolatedHosts = M.isolatedScriptletHosts || [];
+  if (S.settings.scriptlets && isolatedHosts.length) {
+    await registerOne(Object.assign({}, common, {
+      id: SCRIPT_IDS.scriptletsIsolated,
+      js: ['content/scriptlets-isolated.js'],
+      matches: isolatedHosts.map(A.hostToMatchPattern),
+      excludeMatches: excludeFor(paused),
     }), S);
   }
 }
