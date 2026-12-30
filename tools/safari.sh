@@ -19,6 +19,13 @@
 #       Developer > "Allow unsigned extensions" is ticked, and it unticks that
 #       every time Safari quits.
 #
+#   HUSH_PREBUILT=1 tools/safari.sh
+#       Package the existing dist/safari instead of rebuilding it.
+#
+#   HUSH_QUIET=1 tools/safari.sh
+#       For unattended runs (tools/update.sh): do not open the app or print the
+#       one-time Safari steps, and fail if the signature does not verify.
+#
 #   BUNDLE_ID=io.github.you.hush tools/safari.sh
 #       Override the bundle identifier. Keep it stable: changing it makes
 #       Safari treat the result as a different extension.
@@ -172,7 +179,9 @@ fi
 OUT=safari-app
 DEST="$HOME/Applications/Hush.app"
 
-if command -v node >/dev/null 2>&1; then
+if [ -n "${HUSH_PREBUILT:-}" ] && [ -f dist/safari/manifest.json ]; then
+  echo "Packaging the existing dist/safari (HUSH_PREBUILT is set)"
+elif command -v node >/dev/null 2>&1; then
   node tools/build.mjs --target=safari
 elif [ -f dist/safari/manifest.json ]; then
   echo "Node not found: packaging the existing dist/safari (install Node to refresh the lists)"
@@ -214,8 +223,14 @@ awk -v id="$BUNDLE_ID" '
 echo "Bundle identifiers: $BUNDLE_ID and $BUNDLE_ID.Extension"
 SCHEME=$(xcodebuild -list -project "$PROJECT" | awk '/Schemes:/{f=1;next} f&&NF{print;exit}' | xargs)
 echo "Building scheme '$SCHEME' from $PROJECT"
+# Give every build a higher bundle version. The packager's default is 1.0 (1)
+# forever, so to macOS each update would look like the same version. The build
+# number comes from the extension's own version, "0.1.<day>.<minute>".
+EXT_VERSION=$(sed -n 's/.*"version":"\([0-9.]*\)".*/\1/p' dist/safari/manifest.json | head -1)
+IFS=. read -r _ _ VDAY VMIN <<<"$EXT_VERSION"
+VERSIONING=(MARKETING_VERSION="0.1.${VDAY:-0}" CURRENT_PROJECT_VERSION="$(( ${VDAY:-0} * 1440 + ${VMIN:-0} ))")
 xcodebuild -project "$PROJECT" -scheme "$SCHEME" -configuration Release \
-  CONFIGURATION_BUILD_DIR="$PWD/$OUT/build" "${SIGNING[@]}" build | tail -3
+  CONFIGURATION_BUILD_DIR="$PWD/$OUT/build" "${SIGNING[@]}" "${VERSIONING[@]}" build | tail -3
 
 # Safari loads the extension from inside the app, so keep the app somewhere stable.
 pkill -x Hush 2>/dev/null || true
@@ -249,8 +264,8 @@ rm -rf "$OUT"
 "$LSREGISTER" -f "$DEST" 2>/dev/null || true
 pluginkit -a "$DEST/Contents/PlugIns/Hush Extension.appex" 2>/dev/null || true
 
-open "$DEST"
-echo "Installed $DEST"
+[ -n "${HUSH_QUIET:-}" ] || open "$DEST"
+echo "Installed $DEST (version ${EXT_VERSION:-unknown})"
 
 # Report what the app was actually signed with, so "will Safari still have this
 # tomorrow?" is answered now instead of discovered tomorrow.
@@ -258,6 +273,11 @@ AUTHORITY=$(codesign -dvv "$DEST" 2>&1 | sed -n 's/^Authority=//p' | head -1)
 if ! codesign --verify --strict "$DEST" >/dev/null 2>&1; then
   echo
   echo "WARNING: the signature on $DEST does not verify; Safari may refuse it." >&2
+  [ -z "${HUSH_QUIET:-}" ] || exit 1
+fi
+if [ -n "${HUSH_QUIET:-}" ]; then
+  echo "Signed by: ${AUTHORITY:-unsigned}"
+  exit 0
 fi
 
 echo
