@@ -10,7 +10,10 @@
     ],
     "license": "GPL-3.0 or CC BY-SA 3.0",
     "homepage": "https://easylist.to/",
-    "enabled": { "chrome": true, "safari": true }
+    "enabled": {
+      "chrome": true,
+      "safari": true
+    }
   },
   {
     "id": "easyprivacy",
@@ -23,47 +26,74 @@
     ],
     "license": "GPL-3.0 or CC BY-SA 3.0",
     "homepage": "https://easylist.to/",
-    "enabled": { "chrome": true, "safari": false }
+    "enabled": {
+      "chrome": true,
+      "safari": false
+    }
   },
   {
     "id": "ubo-filters",
     "name": "uBlock filters: Ads",
     "about": "Extra ad rules and anti-adblock fixes from the uBlock Origin team",
     "format": "abp",
-    "urls": ["https://raw.githubusercontent.com/uBlockOrigin/uAssets/master/filters/filters.txt"],
+    "urls": [
+      "https://raw.githubusercontent.com/uBlockOrigin/uAssets/master/filters/filters.txt"
+    ],
     "license": "GPL-3.0",
     "homepage": "https://github.com/uBlockOrigin/uAssets",
-    "enabled": { "chrome": true, "safari": true }
+    "enabled": {
+      "chrome": true,
+      "safari": true
+    },
+    "trusted": true
   },
   {
     "id": "ubo-quick-fixes",
     "name": "uBlock filters: Quick fixes",
     "about": "Fast-moving fixes (YouTube and similar)",
     "format": "abp",
-    "urls": ["https://raw.githubusercontent.com/uBlockOrigin/uAssets/master/filters/quick-fixes.txt"],
+    "urls": [
+      "https://raw.githubusercontent.com/uBlockOrigin/uAssets/master/filters/quick-fixes.txt"
+    ],
     "license": "GPL-3.0",
     "homepage": "https://github.com/uBlockOrigin/uAssets",
-    "enabled": { "chrome": true, "safari": true }
+    "enabled": {
+      "chrome": true,
+      "safari": true
+    },
+    "trusted": true
   },
   {
     "id": "ubo-unbreak",
     "name": "uBlock filters: Unbreak",
     "about": "Exceptions that undo known breakage caused by the other lists",
     "format": "abp",
-    "urls": ["https://raw.githubusercontent.com/uBlockOrigin/uAssets/master/filters/unbreak.txt"],
+    "urls": [
+      "https://raw.githubusercontent.com/uBlockOrigin/uAssets/master/filters/unbreak.txt"
+    ],
     "license": "GPL-3.0",
     "homepage": "https://github.com/uBlockOrigin/uAssets",
-    "enabled": { "chrome": true, "safari": true }
+    "enabled": {
+      "chrome": true,
+      "safari": true
+    },
+    "trusted": true
   },
   {
     "id": "ubo-privacy",
     "name": "uBlock filters: Privacy",
     "about": "Additional tracker rules",
     "format": "abp",
-    "urls": ["https://raw.githubusercontent.com/uBlockOrigin/uAssets/master/filters/privacy.txt"],
+    "urls": [
+      "https://raw.githubusercontent.com/uBlockOrigin/uAssets/master/filters/privacy.txt"
+    ],
     "license": "GPL-3.0",
     "homepage": "https://github.com/uBlockOrigin/uAssets",
-    "enabled": { "chrome": true, "safari": false }
+    "enabled": {
+      "chrome": true,
+      "safari": false
+    },
+    "trusted": true
   },
   {
     "id": "pgl",
@@ -76,6 +106,9 @@
     ],
     "license": "See homepage",
     "homepage": "https://pgl.yoyo.org/adservers/",
-    "enabled": { "chrome": true, "safari": true }
+    "enabled": {
+      "chrome": true,
+      "safari": true
+    }
   }
 ]

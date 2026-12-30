@@ -85,6 +85,9 @@ function compile(target, texts) {
       const p = A.parseLine(line, list.format);
       if (!p) continue;
       if (p.kind === 'skip') { bump(stats.skipped, p.reason); continue; }
+      if (p.kind === 'scriptlet' && !p.exception && p.call && A.isTrustedScriptlet(p.call[0]) && !list.trusted) {
+        bump(stats.skipped, 'scriptlet-untrusted-list'); continue;
+      }
       if (p.kind === 'network' && p.badfilter) { badfilters.add(p.key); continue; }
       parsed.push(p);
     }
@@ -191,10 +194,19 @@ function build(target, texts) {
   const template = fs.readFileSync(path.join(SRC, 'content', 'scriptlets.template.js'), 'utf8');
   const marker = '/*__HUSH_SCRIPTLET_DATA__*/null';
   if (!template.includes(marker)) throw new Error('scriptlet template marker missing');
+  // One file per JavaScript world: most scriptlets patch page code and run in
+  // the page's world, the DOM-editing ones run in the isolated world.
+  const byWorld = { MAIN: { hosts: {}, except: cosmetic.scriptlets.except }, ISOLATED: { hosts: {}, except: cosmetic.scriptlets.except } };
+  for (const [host, calls] of Object.entries(cosmetic.scriptlets.hosts)) {
+    for (const call of calls) (byWorld[A.scriptletWorld(call[0])].hosts[host] ||= []).push(call);
+  }
   fs.writeFileSync(path.join(out, 'content', 'scriptlets.js'),
-    template.replace(marker, () => JSON.stringify(cosmetic.scriptlets)));
+    template.replace(marker, () => JSON.stringify(byWorld.MAIN)));
+  fs.writeFileSync(path.join(out, 'content', 'scriptlets-isolated.js'),
+    template.replace(marker, () => JSON.stringify(byWorld.ISOLATED)));
 
-  const scriptletHosts = Object.keys(cosmetic.scriptlets.hosts).sort();
+  const scriptletHosts = Object.keys(byWorld.MAIN.hosts).sort();
+  const isolatedScriptletHosts = Object.keys(byWorld.ISOLATED.hosts).sort();
   writeJSON(path.join(out, 'data', 'meta.json'), {
     target,
     builtAt: new Date().toISOString(),
@@ -202,6 +214,7 @@ function build(target, texts) {
       ({ id, name, about, license, homepage, enabledByDefault: enabled, ruleCount, safariCost, filterCount })),
     limits: LIMITS,
     scriptletHosts,
+    isolatedScriptletHosts,
     genericExcluded: cosmetic.specific.genericExcluded,
   });
   writeJSON(path.join(out, 'manifest.json'), manifest(target, rulesets));
@@ -218,7 +231,7 @@ function build(target, texts) {
     specificSelectors: cosmetic.specific.sels.length,
     specificHosts: Object.keys(cosmetic.specific.hide).length,
     genericExcludedHosts: cosmetic.specific.genericExcluded.length,
-    scriptletHosts: scriptletHosts.length,
+    scriptletHosts: new Set([...scriptletHosts, ...isolatedScriptletHosts]).size,
     scriptletCalls: Object.values(cosmetic.scriptlets.hosts).reduce((n, c) => n + c.length, 0),
   };
   writeJSON(path.join(ROOT, 'dist', `report-${target}.json`), report);

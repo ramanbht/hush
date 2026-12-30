@@ -2,6 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
+import fs from 'node:fs';
 
 const require = createRequire(import.meta.url);
 const A = require('../src/shared/abp.js');
@@ -183,6 +184,37 @@ test('entity domains (amazon.*) in hiding rules', () => {
   assert.ok(A.matchPatternsFor('amazon.*').includes('*://*.amazon.co.uk/*'));
   assert.deepEqual(A.matchPatternsFor('example.com'), ['*://*.example.com/*']);
   assert.equal(A.parseLine('||x.com^$domain=amazon.*', 'abp').kind, 'skip'); // network: still unsupported
+});
+
+test('uBlock scriptlets ported for YouTube: names, aliases and worlds', () => {
+  // uBlock's own aliases must resolve, or its rules are silently dropped.
+  const canon = { rpnt: 'trusted-replace-node-text', 'trusted-rpnt': 'trusted-replace-node-text',
+    'replace-node-text': 'trusted-replace-node-text', rmnt: 'remove-node-text',
+    'nano-stb': 'adjust-setTimeout', 'nano-setTimeout-booster': 'adjust-setTimeout',
+    'trusted-edit-inbound-object': 'trusted-edit-inbound-object', 'json-edit-fetch-response': 'json-edit-fetch-response',
+    'trusted-prevent-dom-bypass': 'trusted-prevent-dom-bypass' };
+  for (const [alias, name] of Object.entries(canon)) assert.equal(A.canonicalScriptlet(alias), name, alias);
+
+  // DOM-editing scriptlets run in the isolated world, as in uBlock; the rest in the page's.
+  assert.equal(A.scriptletWorld('trusted-replace-node-text'), 'ISOLATED');
+  assert.equal(A.scriptletWorld('remove-node-text'), 'ISOLATED');
+  assert.equal(A.scriptletWorld('trusted-edit-inbound-object'), 'MAIN');
+  assert.equal(A.scriptletWorld('set-constant'), 'MAIN');
+
+  // A real YouTube rule: the jsonq carries a JSON object whose comma is escaped.
+  const p = A.parseLine('www.youtube.com##+js(trusted-edit-inbound-object, JSON.stringify, 0, [?.attestationRequest][?.context.client.userAgent=/channel|eafg/].playbackContext.contentPlaybackContext.referer=repl({"regex":"(?:#reloadxhr)?$"\\,"replacement":"#reloadxhr"}))', 'abp');
+  assert.deepEqual(p.call, ['trusted-edit-inbound-object', 'JSON.stringify', '0',
+    '[?.attestationRequest][?.context.client.userAgent=/channel|eafg/].playbackContext.contentPlaybackContext.referer=repl({"regex":"(?:#reloadxhr)?$","replacement":"#reloadxhr"})']);
+  assert.deepEqual(A.parseLine('www.youtube.com##+js(nano-stb, [native code], 17000, 0.001)', 'abp').call,
+    ['adjust-setTimeout', '[native code]', '17000', '0.001']);
+});
+
+test('trusted scriptlets are accepted only from uBlock\'s own lists', () => {
+  assert.equal(A.isTrustedScriptlet('trusted-replace-node-text'), true);
+  assert.equal(A.isTrustedScriptlet(A.canonicalScriptlet('rpnt')), true);   // an alias must not slip past
+  assert.equal(A.isTrustedScriptlet('remove-node-text'), false);
+  const lists = JSON.parse(fs.readFileSync(new URL('../tools/lists.json', import.meta.url), 'utf8'));
+  for (const l of lists) assert.equal(!!l.trusted, l.id.startsWith('ubo-'), l.id);
 });
 
 test('selector safety', () => {
