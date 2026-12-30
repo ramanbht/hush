@@ -10,7 +10,7 @@ What it does on every site:
 - **Blocks ad and tracker requests** before they leave the browser (~112,000 network filters compiled into ~16,300 browser rules).
 - **Hides leftover ad boxes** with 13,700 generic CSS rules plus 11,450 site-specific ones across 8,800 sites
   (including `amazon.*`-style rules that cover a site on every country domain).
-- **Patches page scripts** on ~2,650 sites where ads or anti-adblock live inside the page itself (YouTube player responses, adblock detectors).
+- **Patches page scripts** on ~2,700 sites where ads or anti-adblock live inside the page itself (YouTube player requests and responses, adblock detectors).
 - **Pause per site**, an **element picker**, and a **My filters** box for your own rules.
 
 ## Install
@@ -105,11 +105,29 @@ identifier (keep it stable, or Safari treats the result as a new extension).
 ## Updating the lists
 
 Filter lists change daily. Static rules are frozen into the extension at build time, so
-rebuild about once a week:
+rebuild about once a week, and as soon as YouTube starts detecting the blocker: uBlock's
+team changes its YouTube fixes several times a day, and a build a few weeks old is
+fighting YouTube with fixes YouTube has already moved past.
 
 ```sh
 npm run build            # downloads fresh lists, builds dist/chrome and dist/safari
 ```
+
+For the installed Safari app, let it update itself instead:
+
+```sh
+tools/auto-update.sh install          # daily at 05:17; or: install 22:30
+```
+
+That schedules `tools/update.sh` as a LaunchAgent. Each day it fetches fresh lists,
+compares the result with the installed build, and reinstalls only if something changed,
+which also spares Safari recompiling its rules for nothing. The new build is signed with the
+same certificate, so Safari keeps Hush enabled with its website access: there is nothing to
+redo in Safari. Hush's settings page shows when its lists were compiled. If an update
+fails, the installed app is left as it was and a notification says so; the log is
+`~/Library/Logs/Hush/update.log`. `tools/auto-update.sh status` shows the last result,
+`run` updates now, and `uninstall` removes the schedule. The job builds whatever is checked
+out in the repo and never pulls code.
 
 Then click reload on the extension (Chrome) or re-add it (Safari). Node 18+ is the only
 requirement; the build has no dependencies.
@@ -121,7 +139,7 @@ requirement; the build has no dependencies.
 | Network blocking | Filter lists compiled to `declarativeNetRequest` rules | Inside the browser engine, no extension code per request |
 | Generic hiding | One static stylesheet registered as a content script | Every frame, from the first paint |
 | Site-specific hiding | Background computes CSS for the hostname and injects it as a user-origin stylesheet | Every frame, on request |
-| Script patches ("scriptlets") | 15 uBlock-compatible scriptlets in the page's own JS world, before page scripts | Only on sites with rules |
+| Script patches ("scriptlets") | 23 uBlock-compatible scriptlets, before page scripts: most in the page's own JS world, the two that rewrite page text (`rpnt`, `rmnt`) in the extension's isolated world, as in uBlock | Only on sites with rules |
 
 The compiler (`src/shared/abp.js`) is shared by the build tool and the extension. Two
 details matter most:
@@ -136,6 +154,20 @@ details matter most:
 The compiler skips any filter it cannot express exactly (it never broadens a rule), so a
 gap means an ad slips through, not a broken page. `dist/report-<target>.json` lists every
 skip with its reason.
+
+### Matching uBlock at the JavaScript level
+
+Sites detect blockers by inspecting the page's own JavaScript, and uBlock's filter authors
+write their fixes against how uBlock itself hooks it. So Hush mirrors uBlock there rather
+than doing its own thing: its query engine for `json-edit`/`edit-inbound-object` rules is
+uBlock's own `JSONPath`, copied unchanged; wrapped functions such as `fetch` and
+`JSON.stringify` still report native code through `toString()`, as they do under uBlock;
+and its XHR hook is the same anonymous subclass. Anywhere Hush behaved differently would be
+a way to tell it apart that uBlock's fixes do not cover.
+
+`trusted-` scriptlets can rewrite a page's own code, so, as in uBlock, they are accepted
+only from lists marked `"trusted"` in `tools/lists.json` (uBlock's own) and skipped from
+any other list.
 
 ## Chrome vs Safari
 
